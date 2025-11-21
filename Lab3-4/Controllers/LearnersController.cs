@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
@@ -13,47 +12,101 @@ namespace Lab3_4.Controllers
     public class LearnersController : Controller
     {
         private readonly MyWebAppContext _context;
+        private int pageSize = 3;
 
         public LearnersController(MyWebAppContext context)
         {
             _context = context;
         }
 
-        // GET: Learners
-        public async Task<IActionResult> Index()
+        // ===================== INDEX =====================
+        public IActionResult Index(int? mid, string? keyword)
         {
-            var myWebAppContext = _context.Learners
-                                          .Include(l => l.Major);
-            return View(await myWebAppContext.ToListAsync());
+            var learners = _context.Learners
+                                   .Include(l => l.Major)
+                                   .AsQueryable();
+
+            ViewBag.Majors = _context.Majors.ToList();
+
+            if (mid != null)
+            {
+                learners = learners.Where(l => l.MajorId == mid);
+                ViewBag.mid = mid;
+            }
+
+            if (!string.IsNullOrEmpty(keyword))
+            {
+                keyword = keyword.ToLower();
+                learners = learners.Where(l =>
+                    l.FirstMidName.ToLower().Contains(keyword) ||
+                    l.LastName.ToLower().Contains(keyword));
+                ViewBag.keyword = keyword;
+            }
+
+            int pageNum = (int)Math.Ceiling(learners.Count() / (float)pageSize);
+            ViewBag.pageNum = pageNum;
+
+            var result = learners.Take(pageSize).ToList();
+
+            return View(result);
         }
 
-        // GET: Learners/Details/5
+        // ===================== AJAX FILTER =====================
+        public IActionResult LearnerFilter(int? mid, string? keyword, int pageIndex = 1)
+        {
+            var learners = _context.Learners
+                                   .Include(l => l.Major)
+                                   .AsQueryable();
+
+            if (mid != null)
+            {
+                learners = learners.Where(l => l.MajorId == mid);
+                ViewBag.mid = mid;
+            }
+
+            if (!string.IsNullOrEmpty(keyword))
+            {
+                keyword = keyword.ToLower();
+                learners = learners.Where(l =>
+                    l.FirstMidName.ToLower().Contains(keyword) ||
+                    l.LastName.ToLower().Contains(keyword));
+                ViewBag.keyword = keyword;
+            }
+
+            int pageNum = (int)Math.Ceiling(learners.Count() / (float)pageSize);
+            ViewBag.pageNum = pageNum;
+
+            var result = learners
+                .OrderBy(l => l.LearnerId)
+                .Skip((pageIndex - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+
+            return PartialView("LearnerTable", result);
+        }
+
+
+        // ===================== CRUD =====================
+
         public async Task<IActionResult> Details(int? id)
         {
-            if (id == null)
-            {
-                return NotFound();
-            }
+            if (id == null) return NotFound();
 
             var learner = await _context.Learners
                 .Include(l => l.Major)
                 .FirstOrDefaultAsync(m => m.LearnerId == id);
-            if (learner == null)
-            {
-                return NotFound();
-            }
+
+            if (learner == null) return NotFound();
 
             return View(learner);
         }
 
-        // GET: Learners/Create
         public IActionResult Create()
         {
             ViewData["MajorId"] = new SelectList(_context.Majors, "MajorId", "MajorName");
             return View();
         }
 
-        // POST: Learners/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("LearnerId,LastName,FirstMidName,EnrollmentDate,MajorId")] Learner learner)
@@ -69,52 +122,27 @@ namespace Lab3_4.Controllers
             return View(learner);
         }
 
-        // GET: Learners/Edit/5
         public async Task<IActionResult> Edit(int? id)
         {
-            if (id == null)
-            {
-                return NotFound();
-            }
+            if (id == null) return NotFound();
 
             var learner = await _context.Learners.FindAsync(id);
-            if (learner == null)
-            {
-                return NotFound();
-            }
+            if (learner == null) return NotFound();
 
             ViewData["MajorId"] = new SelectList(_context.Majors, "MajorId", "MajorName", learner.MajorId);
             return View(learner);
         }
 
-        // POST: Learners/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, [Bind("LearnerId,LastName,FirstMidName,EnrollmentDate,MajorId")] Learner learner)
         {
-            if (id != learner.LearnerId)
-            {
-                return NotFound();
-            }
+            if (id != learner.LearnerId) return NotFound();
 
             if (ModelState.IsValid)
             {
-                try
-                {
-                    _context.Update(learner);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!LearnerExists(learner.LearnerId))
-                    {
-                        return NotFound();
-                    }
-                    else
-                    {
-                        throw;
-                    }
-                }
+                _context.Update(learner);
+                await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(Index));
             }
 
@@ -122,43 +150,29 @@ namespace Lab3_4.Controllers
             return View(learner);
         }
 
-        // GET: Learners/Delete/5
         public async Task<IActionResult> Delete(int? id)
         {
-            if (id == null)
-            {
-                return NotFound();
-            }
+            if (id == null) return NotFound();
 
             var learner = await _context.Learners
                 .Include(l => l.Major)
                 .FirstOrDefaultAsync(m => m.LearnerId == id);
-            if (learner == null)
-            {
-                return NotFound();
-            }
+
+            if (learner == null) return NotFound();
 
             return View(learner);
         }
 
-        // POST: Learners/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var learner = await _context.Learners.FindAsync(id);
             if (learner != null)
-            {
                 _context.Learners.Remove(learner);
-            }
 
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
-        }
-
-        private bool LearnerExists(int id)
-        {
-            return _context.Learners.Any(e => e.LearnerId == id);
         }
     }
 }

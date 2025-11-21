@@ -1,50 +1,77 @@
 ﻿@model IEnumerable<Lab3_4.Models.Learner>
 
+<h1>Learner List</h1>
 
-<h1>Index</h1>
+<!-- FILTER NGÀNH -->
+<div class="mb-2">
+    @foreach (var m in ViewBag.Majors)
+    {
+        <a class="nav-link d-inline me-3" onclick="filterMajor(@m.MajorId)">
+            @m.MajorName
+        </a>
+    }
+</div>
+
+<!-- SEARCH -->
+<form class="mb-3">
+    <div class="input-group">
+        <input id="keyword" type="text" class="form-control" placeholder="Search learner..." />
+        <button id="btnSearch" type="button" class="btn btn-primary">🔍</button>
+    </div>
+</form>
 
 <p>
-    <a asp-action="Create">Create New</a>
+    <a asp-action="Create" class="btn btn-success">Create New</a>
 </p>
-<table class="table">
-    <thead>
-        <tr>
-            <th>
-                @Html.DisplayNameFor(model => model.LastName)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.FirstMidName)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.EnrollmentDate)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Major)
-            </th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-@foreach (var item in Model) {
-        <tr>
-            <td>
-                @Html.DisplayFor(modelItem => item.LastName)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.FirstMidName)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.EnrollmentDate)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.Major.MajorName)
-            </td>
-            <td>
-                <a asp-action="Edit" asp-route-id="@item.LearnerId">Edit</a> |
-                <a asp-action="Details" asp-route-id="@item.LearnerId">Details</a> |
-                <a asp-action="Delete" asp-route-id="@item.LearnerId">Delete</a>
-            </td>
-        </tr>
+
+<div id="content">
+    @await Html.PartialAsync("LearnerTable", Model)
+</div>
+
+@section Scripts {
+    <script>
+
+        // NGĂN SCRIPT ẢNH HƯỞNG TRANG CREATE/EDIT
+        if (window.location.pathname === "/Learners" || window.location.pathname === "/Learners/Index") {
+
+            function filterMajor(id) {
+                $.ajax({
+                    url: '/Learners/LearnerFilter',
+                    data: { mid: id },
+                    success: function (response) {
+                        $("#content").html(response);
+                    }
+                });
+            }
+
+            $("body").on("click", ".page-item", function (e) {
+                e.preventDefault();
+                var page = $(this).attr("page");
+                var keyword = $("#keyword").val();
+                var mid = $(this).attr("mid");
+
+                $.ajax({
+                    url: '/Learners/LearnerFilter',
+                    data: { pageIndex: page, keyword: keyword, mid: mid },
+                    success: function (response) {
+                        $("#content").html(response);
+                    }
+                });
+            });
+
+            $("#btnSearch").click(function (e) {
+                e.preventDefault();
+                var keyword = $("#keyword").val();
+
+                $.ajax({
+                    url: '/Learners/LearnerFilter',
+                    data: { keyword: keyword },
+                    success: function (response) {
+                        $("#content").html(response);
+                    }
+                });
+            });
+
+        }
+    </script>
 }
-    </tbody>
-</table>
